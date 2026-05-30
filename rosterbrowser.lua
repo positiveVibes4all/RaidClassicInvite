@@ -282,25 +282,43 @@ function RIC._Roster_Browser.sendInvites()
 
 		-- Go through roster list, invite players not yet in raid, update invite status
 		for name, groupPos in pairs(RIC.db.realm.RosterList[RIC.db.realm.CurrentRoster]) do
-			-- Check if already in raid group
-			if raidMembers[name] == nil then
-				local status = inviteStatusList[name]
+			-- Strip realm suffix for comparisons and status tracking (e.g. "Name-Realm" -> "Name")
+			local baseName = name:match("^([^%-]+)") or name
+
+			-- Check if already in raid group by base name (matches regardless of realm suffix)
+			local inRaidAlready = false
+			for raidMemberName in pairs(raidMembers) do
+				if (raidMemberName:match("^([^%-]+)") or raidMemberName) == baseName then
+					inRaidAlready = true
+					break
+				end
+			end
+
+			if not inRaidAlready then
+				local status = inviteStatusList[baseName]
 				-- If not in raid group, check if we already invited that person or not
 				if status == nil or status == RIC.InviteStatus["NOT_INVITED"] or status == RIC.InviteStatus["INVITE_FAILED"] then
 					-- Not invited before, or person left the group, or last invite failed
 					-- -> Check if its time to reinvite based on InviteInterval and whether we invite ungrouped players
-					local inviteCheck = (inviteTimeList[name] == nil) -- Definitely invite if not invited before
-					inviteCheck = inviteCheck or (RIC.db.profile.InviteIntervalActive and ((time() - inviteTimeList[name]) > RIC.db.profile.InviteInterval)) -- Invite if last invite was too long ago
+					local inviteCheck = (inviteTimeList[baseName] == nil) -- Definitely invite if not invited before
+					inviteCheck = inviteCheck or (RIC.db.profile.InviteIntervalActive and ((time() - inviteTimeList[baseName]) > RIC.db.profile.InviteInterval)) -- Invite if last invite was too long ago
 					inviteCheck = inviteCheck and (RIC.db.profile.InviteUngrouped or (groupPos > 0)) -- If we don't invite ungrouped players, definitely don't invite those
 					if inviteCheck then
-						-- Person was never invited, or last invite was too long ago - invite!
-						RIC._Roster_Browser.invite(name, false, guildMembers)
+						-- Person was never invited, or last invite was too long ago - try all known realm combinations
+						RIC._Roster_Browser.invite(baseName, false, guildMembers)
+						RIC._Roster_Browser.invite(baseName .. "-OldBlanchy", false, guildMembers)
+						RIC._Roster_Browser.invite(baseName .. "-Myzrael", false, guildMembers)
+						RIC._Roster_Browser.invite(baseName .. "-Azuresong", false, guildMembers)
+						-- Track status under baseName so the check above sees INVITE_PENDING next tick
+						inviteStatusList[baseName] = RIC.InviteStatus["INVITE_PENDING"]
+						inviteStatusInfoList[baseName] = {time(), RIC.db.profile.Lp["Invite_Pending"]}
+						inviteTimeList[baseName] = time()
 					end
 				elseif status == RIC.InviteStatus["INVITE_PENDING"] then
 					-- Check for how long invite was pending, if its too long set to failed
-					if (time() - inviteTimeList[name]) > 61 then -- After 60s, invite expires when not accepted or declined, so invite failed
-						inviteStatusList[name] = RIC.InviteStatus["INVITE_FAILED"]
-						inviteStatusInfoList[name] = {time(), RIC.db.profile.Lp["Invite_Failed_Expired"]}
+					if (time() - inviteTimeList[baseName]) > 61 then -- After 60s, invite expires when not accepted or declined, so invite failed
+						inviteStatusList[baseName] = RIC.InviteStatus["INVITE_FAILED"]
+						inviteStatusInfoList[baseName] = {time(), RIC.db.profile.Lp["Invite_Failed_Expired"]}
 					end
 				end
 			end
