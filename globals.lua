@@ -2,7 +2,7 @@ local addonName, RIC = ...
 -- Author      : Daniel Stoller
 -- Co-Author   : Tanku-Azuresong (Classic Era 1.15.8 compatibility and UI fixes)
 
-RIC._Version = GetAddOnMetadata(addonName,"Version")
+RIC._Version = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata)(addonName,"Version")
 
 -- MODULES
 RIC._Guild_Browser = {}

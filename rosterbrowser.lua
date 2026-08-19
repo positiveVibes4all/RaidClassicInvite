@@ -446,7 +446,7 @@ function RIC._Roster_Browser.invite(person, reactive, guildMembers)
 		end
 		-- If we are in raid - invite. If not, check if we have some slots in group leftover to invite people into
 		if IsInRaid() or ((num_possible_invites_in_group - RIC.countFrequency(inviteStatusList, RIC.InviteStatus["INVITE_PENDING"])) > 0) then
-			InviteUnit(person)
+			(C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit)(person)
 			inviteStatusList[person] = RIC.InviteStatus["INVITE_PENDING"]
 			inviteStatusInfoList[person] = {time(), RIC.db.profile.Lp["Invite_Pending"]}
 			inviteTimeList[person] = time()
